@@ -1,0 +1,29 @@
+<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 160 160" role="img" aria-labelledby="title">
+  <title id="title">Lyxii 黄油猫</title>
+  <defs>
+    <linearGradient id="enamel" x2=".3" y2="1" gradientUnits="objectBoundingBox">
+      <stop stop-color="#503b46"/><stop offset="1" stop-color="#372b35"/>
+    </linearGradient>
+    <linearGradient id="rim" x2=".75" y2="1">
+      <stop stop-color="#fbdfd1"/><stop offset=".38" stop-color="#c18e91"/><stop offset=".7" stop-color="#ffddcb"/><stop offset="1" stop-color="#cc9898"/>
+    </linearGradient>
+    <path id="head" d="M20 84C18 72 18 53 24 45Q28 39 47 57C64 50 99 49 117 56Q139 41 145 47C150 53 145 72 140 84C148 101 139 117 124 124C104 134 57 136 33 126C13 118 9 101 20 84Z"/>
+  </defs>
+  <use href="#head" fill="url(#enamel)" stroke="#48323b" stroke-width="8" stroke-linejoin="round"/>
+  <use href="#head" fill="url(#enamel)" stroke="url(#rim)" stroke-width="4.5" stroke-linejoin="round"/>
+  <g fill="#cd969e">
+    <path d="M24 70Q22 59 26 49Q32 50 39 57Q29 61 24 70Z"/>
+    <path d="M126 59Q135 52 141 51Q142 58 137 70Q133 63 126 59Z"/>
+  </g>
+  <g fill="#ffe1cf">
+    <circle cx="52" cy="94" r="3.4"/><circle cx="104" cy="94" r="3.4"/>
+    <path d="M74 97Q78 94 82 97Q82 100 78 101Q74 100 74 97Z"/>
+  </g>
+  <g fill="none" stroke-linecap="round">
+    <path d="M78 100Q77 107 70 103M78 100Q80 107 86 103" stroke="#ffe1cf" stroke-width="2.5"/>
+    <path d="M20 99Q29 98 36 101M22 110Q29 106 36 106M118 101Q128 99 137 101M119 106Q129 106 135 111" stroke="#d9a6a8" stroke-width="1.8"/>
+  </g>
+  <path d="M65 31Q65 27 71 26L124 23Q130 23 130 29L124 57Q123 62 117 63L59 66Q54 66 55 60Z" fill="#e4ab68" stroke="#493640" stroke-width="4" stroke-linejoin="round"/>
+  <path d="M67 32Q68 29 72 29L123 26Q127 26 126 30L120 52Q119 56 114 56L59 60Z" fill="#ffe3ad" stroke="#fff1d4" stroke-width="2.5" stroke-linejoin="round"/>
+  <path d="M71 36Q72 32 77 32L90 31" fill="none" stroke="#fff7df" stroke-width="3" stroke-linecap="round"/>
+</svg>
