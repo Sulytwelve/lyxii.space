@@ -1,0 +1,521 @@
+.root {
+  --hud-bg: rgba(8, 11, 18, 0.72);
+  --hud-border: rgba(148, 163, 184, 0.16);
+  --hud-text: #f1f5f9;
+  --hud-sub: #94a3b8;
+  --hud-pill-bg: rgba(15, 20, 31, 0.72);
+  --hud-hover: rgba(255, 255, 255, 0.08);
+}
+
+.rootLight {
+  --hud-bg: rgba(248, 248, 244, 0.78);
+  --hud-border: rgba(15, 23, 42, 0.11);
+  --hud-text: #0f172a;
+  --hud-sub: #475569;
+  --hud-pill-bg: rgba(255, 255, 255, 0.84);
+  --hud-hover: rgba(15, 23, 42, 0.06);
+}
+
+.scrollTrack {
+  position: relative;
+  width: 100%;
+  height: 620vh;
+}
+
+.stickyViewport {
+  position: sticky;
+  top: 0;
+  width: 100%;
+  height: 100dvh;
+  overflow: hidden;
+  user-select: none;
+}
+
+.canvas {
+  display: block;
+  width: 100%;
+  height: 100%;
+  touch-action: pan-y;
+}
+
+/* === MINIMAL TOP BAR === */
+.topHud {
+  position: fixed;
+  top: 0;
+  left: 0;
+  right: 0;
+  z-index: 30;
+  height: 48px;
+  padding: 0 18px;
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  border-bottom: 1px solid var(--hud-border);
+  color: var(--hud-text);
+  transition: background-color 0.25s ease, color 0.25s ease, border-color 0.25s ease;
+}
+
+.brandGroup {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  min-width: 0;
+}
+
+.brandIcon {
+  width: 24px;
+  height: 24px;
+  flex-shrink: 0;
+}
+
+.brandTitle {
+  font-family: var(--font-mono);
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: 0.06em;
+  color: var(--hud-text);
+  white-space: nowrap;
+}
+
+.brandMetaText {
+  font-size: 0.72rem;
+  color: var(--hud-sub);
+  white-space: nowrap;
+}
+
+.stageNav {
+  display: flex;
+  align-items: center;
+  gap: 2px;
+  padding: 3px;
+  border-radius: 999px;
+  background: var(--hud-pill-bg);
+  border: 1px solid var(--hud-border);
+}
+
+.stagePill {
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  padding: 4px 10px;
+  border-radius: 999px;
+  color: var(--hud-sub);
+  transition: color 0.16s ease, background-color 0.16s ease;
+  white-space: nowrap;
+}
+
+.stagePill:hover {
+  color: var(--hud-text);
+  background: var(--hud-hover);
+}
+
+.stagePillActive {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.stagePillActive:hover {
+  color: #ffffff;
+  background: var(--accent);
+}
+
+.topActions {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  flex-shrink: 0;
+}
+
+.actionChip {
+  font-family: var(--font-mono);
+  font-size: 0.69rem;
+  font-weight: 600;
+  padding: 4px 9px;
+  border-radius: 7px;
+  border: 1px solid var(--hud-border);
+  background: var(--hud-pill-bg);
+  color: var(--hud-text);
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: border-color 0.16s ease, color 0.16s ease, background-color 0.16s ease;
+  white-space: nowrap;
+}
+
+.actionChip:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.topProgressTrack {
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -1px;
+  height: 2px;
+  background: transparent;
+}
+
+.topProgressFill {
+  height: 100%;
+  width: 0%;
+  background: var(--accent);
+  transform-origin: left center;
+}
+
+.captionTitle {
+  font-size: 0.78rem;
+  font-weight: 700;
+  letter-spacing: -0.01em;
+  color: var(--hud-text);
+}
+
+.captionDesc {
+  font-size: 0.70rem;
+  line-height: 1.45;
+  color: var(--hud-sub);
+  margin: 4px 0 0;
+}
+
+/* === FINALE FLOATING PORTAL PILL === */
+.finaleActionsBar {
+  position: fixed;
+  left: 16px;
+  bottom: 14px;
+  z-index: 28;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  max-width: calc(100vw - 200px);
+}
+
+.portalPrimaryBtn {
+  font-family: var(--font-mono);
+  font-size: 0.74rem;
+  font-weight: 700;
+  padding: 8px 14px;
+  border-radius: 999px;
+  background: var(--accent);
+  color: #ffffff;
+  box-shadow: 0 10px 28px color-mix(in srgb, var(--accent) 42%, transparent);
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  white-space: nowrap;
+  transition: transform 0.15s ease;
+}
+
+.portalPrimaryBtn:hover {
+  transform: translateY(-2px);
+}
+
+.backTopBtn {
+  font-family: var(--font-mono);
+  font-size: 0.70rem;
+  font-weight: 600;
+  padding: 8px 12px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--hud-border);
+  color: var(--hud-text);
+  white-space: nowrap;
+}
+
+.backTopBtn:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+/* === GPIO HOVER PROBE === */
+.gpioProbeToast {
+  position: fixed;
+  left: 16px;
+  bottom: 14px;
+  z-index: 29;
+  padding: 7px 12px;
+  border-radius: 9px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(12px);
+  border: 1px solid var(--accent);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.25);
+  font-family: var(--font-mono);
+  pointer-events: none;
+  white-space: nowrap;
+  max-width: calc(100vw - 220px);
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.gpioProbeTop {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 0.72rem;
+  font-weight: 700;
+  color: var(--hud-text);
+}
+
+.gpioProbeVolt {
+  color: var(--accent);
+}
+
+.gpioProbeDesc {
+  font-family: var(--font-sans);
+  font-size: 0.69rem;
+  color: var(--hud-sub);
+  margin-top: 1px;
+}
+
+/* === COLLAPSIBLE BOTTOM-RIGHT HUD DRAWER (DEFAULT COLLAPSED) === */
+.cornerHudWrap {
+  position: fixed;
+  right: 16px;
+  bottom: 14px;
+  z-index: 30;
+  display: flex;
+  flex-direction: column;
+  align-items: flex-end;
+  gap: 8px;
+}
+
+.cornerPillTrigger {
+  height: 32px;
+  padding: 0 11px;
+  border-radius: 999px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(14px);
+  border: 1px solid var(--hud-border);
+  box-shadow: 0 8px 24px rgba(0, 0, 0, 0.16);
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--font-mono);
+  font-size: 0.68rem;
+  font-weight: 600;
+  color: var(--hud-text);
+  transition: border-color 0.16s ease, transform 0.14s ease;
+  white-space: nowrap;
+}
+
+.cornerPillTrigger:hover {
+  border-color: var(--accent);
+  transform: translateY(-1px);
+}
+
+.triggerSwatchDot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  border: 1px solid rgba(148, 163, 184, 0.55);
+  flex-shrink: 0;
+}
+
+.triggerStageLabel {
+  color: var(--hud-sub);
+  font-weight: 600;
+}
+
+.triggerSep {
+  width: 1px;
+  height: 12px;
+  background: var(--hud-border);
+}
+
+.triggerAction {
+  color: var(--accent);
+  font-weight: 700;
+}
+
+.hudDrawer {
+  position: absolute;
+  right: 0;
+  bottom: 40px;
+  width: min(312px, calc(100vw - 24px));
+  padding: 12px 13px;
+  border-radius: 13px;
+  background: var(--hud-bg);
+  backdrop-filter: blur(16px);
+  border: 1px solid var(--hud-border);
+  box-shadow: 0 14px 36px rgba(0, 0, 0, 0.22);
+  display: flex;
+  flex-direction: column;
+  gap: 9px;
+  transform-origin: bottom right;
+  transition: opacity 0.18s ease, transform 0.18s ease, visibility 0.18s ease;
+}
+
+.hudDrawerOpen {
+  opacity: 1;
+  visibility: visible;
+  pointer-events: auto;
+  transform: translateY(0) scale(1);
+}
+
+.hudDrawerClosed {
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;
+  transform: translateY(6px) scale(0.96);
+}
+
+.drawerStageBlock {
+  display: flex;
+  flex-direction: column;
+}
+
+.drawerStageHeader {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.drawerCloseBtn {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--hud-sub);
+  padding: 2px 6px;
+  border-radius: 6px;
+  border: 1px solid var(--hud-border);
+  flex-shrink: 0;
+}
+
+.drawerCloseBtn:hover {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.drawerDivider {
+  height: 1px;
+  background: var(--hud-border);
+}
+
+.drawerRow {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+}
+
+.drawerSwatches {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+
+.drawerZoomGroup {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+
+.dockLabel {
+  font-family: var(--font-mono);
+  font-size: 0.64rem;
+  font-weight: 600;
+  color: var(--hud-sub);
+}
+
+.swatchBtn {
+  width: 17px;
+  height: 17px;
+  border-radius: 50%;
+  border: 1.5px solid rgba(148, 163, 184, 0.55);
+  transition: transform 0.14s ease, box-shadow 0.14s ease;
+  flex-shrink: 0;
+}
+
+.swatchBtn:hover {
+  transform: scale(1.12);
+}
+
+.swatchBtnActive {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 45%, transparent);
+}
+
+.finishSegment {
+  display: inline-flex;
+  padding: 2px;
+  border-radius: 999px;
+  background: var(--hud-pill-bg);
+  border: 1px solid var(--hud-border);
+}
+
+.finishBtn {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 3px 8px;
+  border-radius: 999px;
+  color: var(--hud-sub);
+  transition: background-color 0.15s ease, color 0.15s ease;
+  white-space: nowrap;
+}
+
+.finishBtnActive {
+  background: var(--accent);
+  color: #ffffff;
+}
+
+.dockToggleBtn {
+  font-family: var(--font-mono);
+  font-size: 0.65rem;
+  font-weight: 700;
+  padding: 4px 8px;
+  border-radius: 999px;
+  border: 1px solid var(--hud-border);
+  color: var(--hud-sub);
+  white-space: nowrap;
+}
+
+.dockToggleActive {
+  color: var(--accent);
+  border-color: var(--accent);
+}
+
+.zoomMetric {
+  font-family: var(--font-mono);
+  font-size: 0.67rem;
+  font-weight: 700;
+  color: var(--accent);
+  font-variant-numeric: tabular-nums;
+  min-width: 38px;
+  text-align: right;
+}
+
+@media (max-width: 900px) {
+  .stageNav {
+    display: none;
+  }
+
+  .brandMetaText {
+    display: none;
+  }
+}
+
+@media (max-width: 560px) {
+  .topHud {
+    padding: 0 10px;
+  }
+
+  .hubLabelText {
+    display: none;
+  }
+
+  .cornerHudWrap {
+    right: 10px;
+    bottom: 10px;
+  }
+
+  .finaleActionsBar {
+    left: 10px;
+    bottom: 10px;
+    max-width: calc(100vw - 150px);
+  }
+}

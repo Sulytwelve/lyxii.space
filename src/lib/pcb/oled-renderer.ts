@@ -1,310 +1,467 @@
-import { CAT_OLED_BMP, OLED_MODES, OLED_RGB } from '@/data/board-config';
-import { clamp } from './geometry';
+import {
+  OLED_STACK_ORDER,
+  type Language,
+  type OledStackId,
+  type SolderMaskPalette,
+  type WaveModeId,
+} from '@/data/board-config';
+import { TRANSLATIONS } from '@/data/i18n';
 
-const MONO = 'ui-monospace,"JetBrains Mono","SF Mono",Menlo,Consolas,monospace';
 export const OLED_SIZE = 256;
-export const OLED_BACKING_SCALE = 3;
-const OLED_COLOR = `rgb(${OLED_RGB[0]},${OLED_RGB[1]},${OLED_RGB[2]})`;
-const OLED_DIM_COLOR = `rgba(${OLED_RGB[0]},${OLED_RGB[1]},${OLED_RGB[2]},0.38)`;
 
-export interface OledRenderParams {
-  t: number;
-  p: number;
-  resetT: number;
-  oledModeIndex: number;
-  mx: number;
-  my: number;
-  mLast: number;
-  fps: number;
-  maskName: string;
-  themeName: string;
+export interface OledRenderState {
+  timeSec: number;
+  lang: Language;
+  stackId: OledStackId;
+  waveMode: WaveModeId;
+  palette: SolderMaskPalette;
+  pingPulse: number; // 0..1 decaying pulse when SW4 Ping is pressed
+  encoderDelta: number; // subtle phase/amplitude shift from rotary encoder
 }
 
-function ecg(f: number): number {
-  if (f < 0.35) return 0;
-  if (f < 0.38) return (-(f - 0.35) / 0.03) * 6;
-  if (f < 0.41) return -6 + ((f - 0.38) / 0.03) * 6;
-  if (f < 0.44) return 0;
-  if (f < 0.46) return ((f - 0.44) / 0.02) * 8;
-  if (f < 0.49) return 8 - ((f - 0.46) / 0.03) * 44;
-  if (f < 0.52) return -36 + ((f - 0.49) / 0.03) * 48;
-  if (f < 0.55) return 12 - ((f - 0.52) / 0.03) * 12;
-  if (f < 0.7) return -Math.sin(((f - 0.55) / 0.15) * Math.PI) * 8;
-  return 0;
-}
-
-export class OledRenderer {
-  readonly outputCanvas: HTMLCanvasElement;
-  private readonly o: CanvasRenderingContext2D;
+export class OledDisplayRenderer {
+  private canvas: HTMLCanvasElement;
+  private ctx: CanvasRenderingContext2D;
 
   constructor() {
-    this.outputCanvas = document.createElement('canvas');
-    this.outputCanvas.width = OLED_SIZE * OLED_BACKING_SCALE;
-    this.outputCanvas.height = OLED_SIZE * OLED_BACKING_SCALE;
-    const o = this.outputCanvas.getContext('2d');
-    if (!o) throw new Error('2D context unavailable for OLED output');
-    this.o = o;
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = OLED_SIZE;
+    this.canvas.height = OLED_SIZE;
+    const context = this.canvas.getContext('2d');
+    if (!context) {
+      throw new Error('Failed to create 2D context for 256x256 OLED');
+    }
+    this.ctx = context;
   }
 
-  private ot(
-    s: string,
+  public getCanvas(): HTMLCanvasElement {
+    return this.canvas;
+  }
+
+  public render(state: OledRenderState): HTMLCanvasElement {
+    const { ctx } = this;
+    const { timeSec, lang, stackId, waveMode, palette, pingPulse, encoderDelta } = state;
+    const copy = TRANSLATIONS[lang];
+    const stackCopy = copy.stacks[stackId];
+
+    // 1. Deep OLED black canvas
+    ctx.fillStyle = '#04070c';
+    ctx.fillRect(0, 0, OLED_SIZE, OLED_SIZE);
+
+    // Subtle radial phosphor bloom in center
+    const bgGlow = ctx.createRadialGradient(128, 128, 10, 128, 128, 160);
+    bgGlow.addColorStop(0, palette.uiAccentGlow.replace('0.35', '0.13'));
+    bgGlow.addColorStop(1, 'rgba(4, 7, 12, 0)');
+    ctx.fillStyle = bgGlow;
+    ctx.fillRect(0, 0, OLED_SIZE, OLED_SIZE);
+
+    // 2. Top Status Bar (0..26)
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.04)';
+    ctx.fillRect(0, 0, OLED_SIZE, 24);
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.14)';
+    ctx.lineWidth = 1;
+    ctx.beginPath();
+    ctx.moveTo(0, 24.5);
+    ctx.lineTo(OLED_SIZE, 24.5);
+    ctx.stroke();
+
+    // Status LED dot
+    const blink = Math.sin(timeSec * 5.2) > 0 || pingPulse > 0.2;
+    ctx.fillStyle = pingPulse > 0.2 ? '#fb7185' : blink ? palette.oledPrimary : '#1e293b';
+    ctx.beginPath();
+    ctx.arc(12, 12, 3, 0, Math.PI * 2);
+    ctx.fill();
+
+    ctx.font = '700 10px ui-monospace, SFMono-Regular, Menlo, monospace';
+    ctx.fillStyle = '#e2e8f0';
+    ctx.textBaseline = 'middle';
+    ctx.textAlign = 'left';
+    ctx.fillText('LYXII.OS', 21, 12.5);
+
+    // 4-step page indicators
+    OLED_STACK_ORDER.forEach((id, idx) => {
+      const x = 104 + idx * 14;
+      const active = id === stackId;
+      ctx.fillStyle = active ? palette.oledPrimary : 'rgba(255,255,255,0.16)';
+      ctx.fillRect(x, 8, active ? 10 : 7, 8);
+    });
+
+    ctx.textAlign = 'right';
+    ctx.fillStyle = palette.oledSecondary;
+    ctx.fillText(lang === 'zh' ? 'ZH · 3V3' : 'EN · 3V3', 248, 12.5);
+
+    // 3. Tech Stack Badge Card (y: 30..108)
+    ctx.fillStyle = 'rgba(15, 23, 38, 0.85)';
+    ctx.strokeStyle = palette.oledPrimary;
+    ctx.lineWidth = 1;
+    this.strokeRoundRect(8, 31, 240, 76, 6);
+
+    // Corner accent brackets
+    ctx.fillStyle = palette.oledPrimary;
+    ctx.fillRect(8, 31, 14, 2);
+    ctx.fillRect(8, 31, 2, 14);
+    ctx.fillRect(234, 105, 14, 2);
+    ctx.fillRect(246, 93, 2, 14);
+
+    // Bespoke Stack Glyph on left (x: 16..56, y: 44..94)
+    this.drawStackGlyph(stackId, 36, 68, timeSec, palette);
+
+    // Stack text
+    ctx.textAlign = 'left';
+    ctx.font = '700 10px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = palette.oledSecondary;
+    ctx.fillText(stackCopy.oledTag, 64, 44);
+
+    ctx.font = '700 16px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#f8fafc';
+    ctx.fillText(stackCopy.title, 64, 63);
+
+    ctx.font = '500 10px system-ui, -apple-system, "PingFang SC", "Microsoft YaHei", sans-serif';
+    ctx.fillStyle = '#94a3b8';
+    ctx.fillText(stackCopy.subtitle, 64, 81);
+
+    // Bottom metrics strip inside card
+    ctx.font = '600 9.5px ui-monospace, Menlo, monospace';
+    ctx.fillStyle = palette.oledPrimary;
+    ctx.fillText(stackCopy.metricA, 64, 97);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = '#cbd5e1';
+    ctx.fillText(stackCopy.metricB, 240, 97);
+
+    // 4. Oscilloscope Viewport (y: 114..224)
+    const scopeX = 8;
+    const scopeY = 114;
+    const scopeW = 240;
+    const scopeH = 110;
+
+    ctx.fillStyle = '#020509';
+    ctx.fillRect(scopeX, scopeY, scopeW, scopeH);
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.25)';
+    ctx.strokeRect(scopeX + 0.5, scopeY + 0.5, scopeW - 1, scopeH - 1);
+
+    // Graticule grid
+    ctx.strokeStyle = 'rgba(148, 163, 184, 0.12)';
+    ctx.lineWidth = 1;
+    for (let gx = 1; gx < 8; gx++) {
+      const x = scopeX + (scopeW / 8) * gx;
+      ctx.beginPath();
+      ctx.moveTo(x, scopeY);
+      ctx.lineTo(x, scopeY + scopeH);
+      ctx.stroke();
+    }
+    for (let gy = 1; gy < 4; gy++) {
+      const y = scopeY + (scopeH / 4) * gy;
+      ctx.beginPath();
+      ctx.moveTo(scopeX, y);
+      ctx.lineTo(scopeX + scopeW, y);
+      ctx.stroke();
+    }
+
+    // Scope waveform header overlay
+    ctx.font = '700 9px ui-monospace, Menlo, monospace';
+    ctx.textAlign = 'left';
+    ctx.fillStyle = palette.oledPrimary;
+    ctx.fillText(`CH1:${copy.waves[waveMode]}`, scopeX + 6, scopeY + 11);
+    ctx.textAlign = 'right';
+    ctx.fillStyle = pingPulse > 0.1 ? '#fb7185' : '#64748b';
+    ctx.fillText(
+      pingPulse > 0.1 ? 'TRIG:IRQ!' : lang === 'zh' ? '采样:1MS/s' : '1.0 MS/s',
+      scopeX + scopeW - 6,
+      scopeY + 11
+    );
+
+    // Clip to scope box & render active wave
+    ctx.save();
+    ctx.beginPath();
+    ctx.rect(scopeX + 1, scopeY + 16, scopeW - 2, scopeH - 18);
+    ctx.clip();
+    this.drawOscilloscopeWave(
+      waveMode,
+      scopeX + 2,
+      scopeY + 18,
+      scopeW - 4,
+      scopeH - 22,
+      timeSec,
+      palette,
+      pingPulse,
+      encoderDelta
+    );
+    ctx.restore();
+
+    // 5. Bottom Soft-Key Labels (y: 230..252)
+    const btnLabels =
+      lang === 'zh'
+        ? ['SW1 模式', 'SW2 波形', 'SW3 阻焊', 'SW4 脉冲']
+        : ['SW1 MODE', 'SW2 WAVE', 'SW3 MASK', 'SW4 PING'];
+    const btnColors = ['#38bdf8', '#a78bfa', '#34d399', '#fb7185'];
+    for (let i = 0; i < 4; i++) {
+      const bx = 8 + i * 61;
+      const bw = 57;
+      ctx.fillStyle = 'rgba(255, 255, 255, 0.05)';
+      ctx.fillRect(bx, 231, bw, 18);
+      ctx.fillStyle = btnColors[i];
+      ctx.fillRect(bx, 231, bw, 2);
+      ctx.font = '700 8.5px system-ui, ui-monospace, "PingFang SC", sans-serif';
+      ctx.fillStyle = '#e2e8f0';
+      ctx.textAlign = 'center';
+      ctx.fillText(btnLabels[i], bx + bw / 2, 241.5);
+    }
+
+    // 6. Subtle OLED scanline texture
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    for (let y = 0; y < OLED_SIZE; y += 3) {
+      ctx.fillRect(0, y, OLED_SIZE, 1);
+    }
+
+    return this.canvas;
+  }
+
+  private strokeRoundRect(x: number, y: number, w: number, h: number, r: number): void {
+    const { ctx } = this;
+    ctx.beginPath();
+    ctx.moveTo(x + r, y);
+    ctx.lineTo(x + w - r, y);
+    ctx.arcTo(x + w, y, x + w, y + r, r);
+    ctx.lineTo(x + w, y + h - r);
+    ctx.arcTo(x + w, y + h, x + w - r, y + h, r);
+    ctx.lineTo(x + r, y + h);
+    ctx.arcTo(x, y + h, x, y + h - r, r);
+    ctx.lineTo(x, y + r);
+    ctx.arcTo(x, y, x + r, y, r);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  }
+
+  private drawStackGlyph(
+    stackId: OledStackId,
+    cx: number,
+    cy: number,
+    t: number,
+    palette: SolderMaskPalette
+  ): void {
+    const { ctx } = this;
+    ctx.save();
+    ctx.translate(cx, cy);
+
+    if (stackId === 'embedded') {
+      // Animated MCU die with pulsing pins
+      ctx.strokeStyle = palette.oledPrimary;
+      ctx.lineWidth = 1.5;
+      ctx.strokeRect(-11, -11, 22, 22);
+      ctx.fillStyle = palette.oledSecondary;
+      const pulse = 0.5 + 0.5 * Math.sin(t * 6);
+      ctx.fillRect(-5, -5, 10, 10);
+      for (let i = -7; i <= 7; i += 5) {
+        ctx.fillStyle = Math.sin(t * 8 + i) > 0 ? palette.oledPrimary : '#475569';
+        ctx.fillRect(i - 1, -16, 2, 4);
+        ctx.fillRect(i - 1, 12, 2, 4);
+        ctx.fillRect(-16, i - 1, 4, 2);
+        ctx.fillRect(12, i - 1, 4, 2);
+      }
+      ctx.strokeStyle = `rgba(255,255,255,${0.25 + 0.4 * pulse})`;
+      ctx.strokeRect(-7, -7, 14, 14);
+    } else if (stackId === 'rust') {
+      // Rotating zero-copy gear hexagon
+      ctx.rotate(t * 0.9);
+      ctx.strokeStyle = palette.oledSecondary;
+      ctx.lineWidth = 1.8;
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i * Math.PI) / 3;
+        const px = Math.cos(a) * 14;
+        const py = Math.sin(a) * 14;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.stroke();
+      ctx.rotate(-t * 1.8);
+      ctx.strokeStyle = palette.oledPrimary;
+      ctx.beginPath();
+      ctx.arc(0, 0, 6.5, 0, Math.PI * 1.5);
+      ctx.stroke();
+    } else if (stackId === 'arch') {
+      // Niri scrollable-tiling horizontal strip animation
+      const shift = Math.sin(t * 1.6) * 5;
+      ctx.strokeStyle = palette.oledPrimary;
+      ctx.lineWidth = 1.4;
+      ctx.strokeRect(-16, -13, 32, 26);
+      ctx.fillStyle = palette.oledPrimary;
+      ctx.fillRect(-13 + shift * 0.4, -10, 11, 20);
+      ctx.fillStyle = palette.oledSecondary;
+      ctx.fillRect(0 + shift * 0.4, -10, 12, 9);
+      ctx.fillStyle = 'rgba(255,255,255,0.4)';
+      ctx.fillRect(0 + shift * 0.4, 1, 12, 9);
+    } else {
+      // Rotating 3D-projected vector diamond / WebGL mesh
+      const rx = Math.cos(t * 1.8) * 14;
+      ctx.strokeStyle = palette.oledPrimary;
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(15, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-15, 0);
+      ctx.closePath();
+      ctx.stroke();
+
+      ctx.strokeStyle = palette.oledSecondary;
+      ctx.beginPath();
+      ctx.moveTo(0, -15);
+      ctx.lineTo(rx, 0);
+      ctx.lineTo(0, 15);
+      ctx.lineTo(-rx, 0);
+      ctx.closePath();
+      ctx.stroke();
+    }
+
+    ctx.restore();
+  }
+
+  private drawOscilloscopeWave(
+    mode: WaveModeId,
     x: number,
     y: number,
-    size = 16,
-    align: CanvasTextAlign = 'left',
-    bold = false,
-  ) {
-    const o = this.o;
-    o.font = `${bold ? 'bold ' : ''}${size}px ${MONO}`;
-    o.textAlign = align;
-    o.textBaseline = 'top';
-    o.fillText(s, x, y);
-  }
+    w: number,
+    h: number,
+    t: number,
+    palette: SolderMaskPalette,
+    pingPulse: number,
+    encoderDelta: number
+  ): void {
+    const { ctx } = this;
+    const midY = y + h * 0.52;
+    const amp = (h * 0.34) * (1 + pingPulse * 0.32);
+    const freqShift = 1 + (encoderDelta % 5) * 0.08;
 
-  private invBar(s: string, right?: string) {
-    const o = this.o;
-    o.fillStyle = OLED_COLOR;
-    o.fillRect(0, 0, OLED_SIZE, 22);
-    o.save();
-    o.globalCompositeOperation = 'destination-out';
-    o.fillStyle = '#000';
-    this.ot(s, 6, 3, 15, 'left', true);
-    if (right) this.ot(right, OLED_SIZE - 6, 3, 15, 'right', true);
-    o.restore();
-    o.fillStyle = OLED_COLOR;
-  }
-
-  private plot(fn: (x: number) => number, x0 = 0, x1 = OLED_SIZE, stroke = 2) {
-    const o = this.o;
-    let py = Math.round(fn(x0));
-    for (let x = x0; x < x1; x++) {
-      const y = Math.round(fn(x));
-      const a = Math.min(py, y);
-      const b = Math.max(py, y);
-      o.fillRect(x, a, 1, b - a + stroke);
-      py = y;
-    }
-  }
-
-  private scrBoot(t: number, tb: number) {
-    const o = this.o;
-    this.ot('LYXII OS', 128, 32, 32, 'center', true);
-    this.ot('DEVKIT REV 3.0', 128, 72, 16, 'center');
-    const pr = clamp(tb / 1.8, 0, 1);
-    o.fillRect(28, 108, 200, 2);
-    o.fillRect(28, 126, 200, 2);
-    o.fillRect(28, 108, 2, 20);
-    o.fillRect(226, 108, 2, 20);
-    o.fillRect(32, 112, Math.floor(192 * pr), 12);
-    this.ot(
-      pr < 1 ? `BOOT ${String(Math.floor(pr * 100)).padStart(3, ' ')}%` : 'READY · HELLO',
-      128,
-      138,
-      16,
-      'center',
-    );
-    this.plot((x) => 208 + ecg((((x * 0.006 - t * 0.55) % 1) + 1) % 1), 0, OLED_SIZE, 2);
-    for (let x = 0; x < OLED_SIZE; x += 8) o.fillRect(x, 240, 2, 2);
-  }
-
-  private scrBadge(t: number) {
-    const o = this.o;
-    this.invBar('ID//001', 'SULY');
-    o.strokeStyle = OLED_COLOR;
-    o.lineWidth = 2;
-    o.strokeRect(1, 1, OLED_SIZE - 2, OLED_SIZE - 2);
-    CAT_OLED_BMP.forEach((row, y) => {
-      for (let x = 0; x < 16; x++) {
-        if (row[x] === '#') o.fillRect(12 + x * 6, 40 + y * 6, 6, 6);
+    if (mode === 'telemetry') {
+      // CH2 harmonic reference
+      ctx.strokeStyle = palette.oledSecondary;
+      ctx.globalAlpha = 0.55;
+      ctx.lineWidth = 1.2;
+      ctx.beginPath();
+      for (let i = 0; i <= w; i += 2) {
+        const u = i / w;
+        const wy =
+          midY +
+          Math.sin(u * Math.PI * 6 * freqShift - t * 4.5) * amp * 0.45 +
+          Math.cos(u * Math.PI * 14 + t * 2.2) * amp * 0.16;
+        if (i === 0) ctx.moveTo(x + i, wy);
+        else ctx.lineTo(x + i, wy);
       }
-    });
-    if (Math.floor(t * 1.3) % 6 === 0) o.fillRect(36, 70, 36, 6);
-    this.ot('SULY', 120, 36, 32, 'left', true);
-    this.ot('梨希', 120, 76, 24, 'left', true);
-    this.ot('LYXII', 120, 108, 16);
-    o.fillRect(8, 136, 240, 2);
-    this.ot('> EMBEDDED / RUST', 10, 146, 16);
-    this.ot('> ARCH / CANVAS', 10, 168, 16);
-    if (Math.floor(t * 2) % 2) o.fillRect(196, 170, 10, 16);
-    for (let x = 12, i = 0; x < 244; i++) {
-      const w = 2 + ((i * 7 + 3) % 3) * 2;
-      if (i % 2 === 0) o.fillRect(x, 204, w, 32);
-      x += w + 2;
-    }
-  }
+      ctx.stroke();
+      ctx.globalAlpha = 1;
 
-  private scrStack(t: number) {
-    const o = this.o;
-    this.invBar('STACK.CFG', 'v3');
-    const L: ReadonlyArray<readonly [string, string, number]> = [
-      ['EMBEDDED', 'STM32 MSPM0 ESP32', 0.92],
-      ['RUST', 'lily-nest', 0.8],
-      ['ARCH LINUX', 'Hyprland / Niri', 0.86],
-      ['CANVAS/WEBGL', '2D · shaders', 0.74],
-    ];
-    o.lineWidth = 2;
-    L.forEach(([a, b, v], i) => {
-      const y = 30 + i * 56;
-      o.strokeRect(7, y + 3, 10, 10);
-      if ((t * 2 + i) % 4 > 0.4) o.fillRect(10, y + 6, 4, 4);
-      this.ot(a, 24, y, 15, 'left', true);
-      this.ot(b, 24, y + 20, 14);
-      const w = Math.round(60 * clamp(v + Math.sin(t * 2 + i) * 0.04, 0, 1));
-      o.strokeRect(187, y + 3, 62, 10);
-      o.fillRect(188, y + 4, w, 8);
-    });
-  }
-
-  private scrScope(t: number, mx: number, my: number, mLast: number) {
-    const o = this.o;
-    this.invBar('SCOPE 2CH', 'RUN');
-    o.fillStyle = OLED_DIM_COLOR;
-    for (let x = 0; x < OLED_SIZE; x += 16) {
-      for (let y = 48; y < 232; y += 16) o.fillRect(x, y, 2, 2);
-    }
-    for (let x = 0; x < OLED_SIZE; x += 4) o.fillRect(x, 132, 2, 2);
-    o.fillStyle = OLED_COLOR;
-    const auto = t - mLast > 4;
-    const ax = auto ? 0.5 + 0.4 * Math.sin(t * 0.5) : mx;
-    const ay = auto ? 0.5 + 0.4 * Math.cos(t * 0.37) : my;
-    const f1 = 2 + ax * 10;
-    const f2 = 1 + ax * 4;
-    const amp = 8 + ay * 32;
-    this.plot((x) => (Math.sin(((x / OLED_SIZE) * f1 - t * 1.6) * Math.PI * 2) > 0 ? 48 : 100));
-    this.plot(
-      (x) =>
-        184 -
-        Math.sin(((x / OLED_SIZE) * f2 - t * 0.9) * Math.PI * 2) * amp -
-        Math.sin(((x / OLED_SIZE) * f2 * 3 + t) * Math.PI * 2) * amp * 0.18,
-    );
-    this.ot('CH1', 4, 28, 15);
-    this.ot('CH2', 4, 136, 15);
-    this.ot(`${(f1 * 12.5).toFixed(0)}kHz`, 252, 28, 15, 'right');
-    this.ot(`${(amp / 20).toFixed(2)}V`, 252, 136, 15, 'right');
-    this.ot(auto ? 'MOVE POINTER ↔' : 'T:50us  TRIG↑', 128, 236, 15, 'center');
-  }
-
-  private scrUart(t: number) {
-    const o = this.o;
-    this.invBar('UART1 115200', 'TX');
-    const k = Math.floor(t * 6);
-    for (let r = 0; r < 9; r++) {
-      let s = '';
-      for (let j = 0; j < 6; j++) {
-        const v = (Math.imul(k + r, 2654435761) >>> (j * 5)) & 255;
-        s += v.toString(16).padStart(2, '0').toUpperCase() + ' ';
+      // CH1 primary carrier + ping impulse
+      ctx.strokeStyle = pingPulse > 0.2 ? '#fb7185' : palette.oledPrimary;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let i = 0; i <= w; i += 2) {
+        const u = i / w;
+        const pingWave =
+          pingPulse > 0.02
+            ? Math.exp(-Math.pow((u - ((t * 1.8) % 1)) * 12, 2)) * amp * 0.85 * pingPulse
+            : 0;
+        const wy =
+          midY -
+          Math.sin(u * Math.PI * 4 * freqShift + t * 5.6) * amp * 0.72 -
+          Math.sin(u * Math.PI * 12 + t * 9) * amp * 0.18 -
+          pingWave;
+        if (i === 0) ctx.moveTo(x + i, wy);
+        else ctx.lineTo(x + i, wy);
       }
-      this.ot(s.trimEnd(), 4, 30 + r * 22, 15);
-    }
-    if (k % 2) o.fillRect(240, 228, 10, 16);
-  }
-
-  private scrBus(t: number) {
-    const o = this.o;
-    this.invBar('EXT BUS 2x18', 'J4');
-    o.lineWidth = 2;
-    for (let r = 0; r < 2; r++) {
-      for (let i = 0; i < 18; i++) {
-        const x = 8 + i * 14;
-        const y = 40 + r * 16;
-        const on = Math.sin(t * 4 - i * 0.5 + r) > 0;
-        if (on) o.fillRect(x, y, 10, 10);
-        else o.strokeRect(x + 1, y + 1, 8, 8);
+      ctx.stroke();
+    } else if (mode === 'spi') {
+      // 3-channel digital logic analyzer traces (SCK, MOSI, CS)
+      const channels = [
+        { label: 'SCK', color: palette.oledPrimary, y0: y + 18, h: 16, speed: 14 },
+        { label: 'MOSI', color: palette.oledSecondary, y0: y + 44, h: 16, speed: 7 },
+        { label: 'IRQ', color: '#fb7185', y0: y + 70, h: 14, speed: 3 },
+      ];
+      ctx.font = '700 8px ui-monospace, monospace';
+      channels.forEach((ch, idx) => {
+        ctx.fillStyle = ch.color;
+        ctx.textAlign = 'left';
+        ctx.fillText(ch.label, x + 2, ch.y0 + 7);
+        ctx.strokeStyle = ch.color;
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        const startX = x + 30;
+        const span = w - 34;
+        let prevBit = 0;
+        for (let i = 0; i <= span; i += 3) {
+          const phase = i * 0.09 * (idx === 0 ? 2.2 : 1) + t * ch.speed;
+          let bit = 0;
+          if (idx === 0) {
+            bit = Math.sin(phase) >= 0 ? 1 : 0;
+          } else if (idx === 1) {
+            const hash = Math.sin(Math.floor(phase * 0.7) * 12.9898 + idx) * 43758.5453;
+            bit = hash - Math.floor(hash) > 0.45 ? 1 : 0;
+          } else {
+            bit = Math.sin(phase * 0.4) > 0.65 || pingPulse > 0.25 ? 1 : 0;
+          }
+          const py = bit ? ch.y0 : ch.y0 + ch.h;
+          const px = startX + i;
+          if (i === 0) {
+            ctx.moveTo(px, py);
+          } else {
+            if (bit !== prevBit) ctx.lineTo(px, prevBit ? ch.y0 : ch.y0 + ch.h);
+            ctx.lineTo(px, py);
+          }
+          prevBit = bit;
+        }
+        ctx.stroke();
+      });
+    } else if (mode === 'lissajous') {
+      // Lissajous XY phase plot on left + FFT bars on right
+      const lcx = x + 64;
+      const lcy = y + h / 2;
+      ctx.strokeStyle = palette.oledPrimary;
+      ctx.lineWidth = 1.7;
+      ctx.beginPath();
+      const ratioA = 3;
+      const ratioB = 2 + (encoderDelta % 3);
+      for (let i = 0; i <= 140; i++) {
+        const a = (i / 140) * Math.PI * 2;
+        const px = lcx + Math.sin(a * ratioA + t * 2.4) * 44;
+        const py = lcy + Math.sin(a * ratioB + t * 1.1) * 34;
+        if (i === 0) ctx.moveTo(px, py);
+        else ctx.lineTo(px, py);
       }
-    }
-    this.ot('ALL GPIO BROKEN OUT', 128, 84, 15, 'center');
-    o.fillRect(8, 112, 240, 2);
-    this.ot('HOST', 8, 124, 15, 'left', true);
-    this.ot('sulyhub.cn', 248, 124, 15, 'right');
-    this.ot('NAME', 8, 148, 15, 'left', true);
-    this.ot('梨窝', 248, 144, 20, 'right', true);
-    this.ot('LINK', 8, 174, 15, 'left', true);
-    this.ot(Math.floor(t * 2) % 2 ? 'READY ▶' : 'READY', 248, 174, 15, 'right');
-    this.ot('[ JUMP → ]', 128, 216, 20, 'center', true);
-  }
+      ctx.stroke();
 
-  private scrSys(t: number, fps: number, maskName: string, themeName: string) {
-    const o = this.o;
-    this.invBar('SYSMON', `${fps}FPS`);
-    const up = Math.floor(t);
-    const hh = String(Math.floor(up / 3600)).padStart(2, '0');
-    const mm = String(Math.floor(up / 60) % 60).padStart(2, '0');
-    const ss = String(up % 60).padStart(2, '0');
-    const rows: ReadonlyArray<readonly [string, string]> = [
-      ['UPTIME', `${hh}:${mm}:${ss}`],
-      ['CORE', '72 MHz'],
-      ['VDD', `${(3.3 + Math.sin(t * 3) * 0.004).toFixed(3)}V`],
-      ['TEMP', `${(36.4 + Math.sin(t * 0.3) * 0.3).toFixed(1)}C`],
-      ['MASK', maskName],
-      ['THEME', themeName.toUpperCase()],
-    ];
-    rows.forEach(([a, b], i) => {
-      this.ot(a, 6, 32 + i * 24, 15, 'left', true);
-      this.ot(b, 250, 32 + i * 24, 15, 'right');
-    });
-    for (let x = 0; x < OLED_SIZE; x += 2) {
-      const h = Math.round(12 + 10 * Math.sin(x * 0.1 + t * 3) * Math.sin(x * 0.025 - t));
-      o.fillRect(x, 248 - h, 2, 2);
-    }
-  }
-
-  render(params: OledRenderParams) {
-    const { t, p, resetT, oledModeIndex, mx, my, mLast, fps, maskName, themeName } = params;
-    const o = this.o;
-    o.setTransform(1, 0, 0, 1, 0, 0);
-    o.clearRect(0, 0, this.outputCanvas.width, this.outputCanvas.height);
-
-    const sr = t - resetT;
-    if (sr < 0.35) {
-      return;
-    }
-
-    o.setTransform(OLED_BACKING_SCALE, 0, 0, OLED_BACKING_SCALE, 0, 0);
-    o.fillStyle = OLED_COLOR;
-    o.strokeStyle = OLED_COLOR;
-    o.lineWidth = 2;
-
-    if (sr < 2.4) {
-      this.scrBoot(t, sr - 0.35);
+      // FFT spectrum bars on right
+      const barStart = x + 126;
+      const barCount = 12;
+      for (let b = 0; b < barCount; b++) {
+        const val = 0.25 + 0.7 * Math.abs(Math.sin(t * 4.2 + b * 0.65));
+        const bh = Math.min(h - 14, val * (h - 16) * (1 + pingPulse * 0.25));
+        ctx.fillStyle = b % 3 === 0 ? palette.oledSecondary : palette.oledPrimary;
+        ctx.fillRect(barStart + b * 9, y + h - 6 - bh, 6, bh);
+      }
     } else {
-      let m: string = OLED_MODES[oledModeIndex] ?? 'AUTO';
-      if (m === 'AUTO') {
-        m =
-          p < 0.2
-            ? 'BOOT'
-            : p < 0.29
-              ? 'BADGE'
-              : p < 0.38
-                ? 'STACK'
-                : p < 0.56
-                  ? 'SCOPE'
-                  : p < 0.78
-                    ? 'UART'
-                    : 'BUS';
+      // PWM pulse train with varying duty cycle
+      const duty = 0.22 + 0.56 * (0.5 + 0.5 * Math.sin(t * 1.4));
+      ctx.strokeStyle = palette.oledPrimary;
+      ctx.lineWidth = 2;
+      const period = 38;
+      const highY = y + 20;
+      const lowY = y + h - 22;
+      ctx.beginPath();
+      const offset = (t * 60) % period;
+      for (let px = 0; px <= w; px += 1) {
+        const local = ((px + offset) % period) / period;
+        const vy = local < duty ? highY : lowY;
+        if (px === 0) ctx.moveTo(x + px, vy);
+        else ctx.lineTo(x + px, vy);
       }
-      switch (m) {
-        case 'BOOT':
-          this.scrBoot(t, t);
-          break;
-        case 'BADGE':
-          this.scrBadge(t);
-          break;
-        case 'STACK':
-          this.scrStack(t);
-          break;
-        case 'SCOPE':
-          this.scrScope(t, mx, my, mLast);
-          break;
-        case 'UART':
-          this.scrUart(t);
-          break;
-        case 'BUS':
-          this.scrBus(t);
-          break;
-        case 'SYSMON':
-          this.scrSys(t, fps, maskName, themeName);
-          break;
-      }
+      ctx.stroke();
+
+      ctx.font = '700 9.5px ui-monospace, monospace';
+      ctx.fillStyle = palette.oledSecondary;
+      ctx.textAlign = 'right';
+      ctx.fillText(`DUTY ${(duty * 100).toFixed(1)}%`, x + w - 6, y + h - 6);
     }
   }
 }

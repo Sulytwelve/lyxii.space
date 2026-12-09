@@ -1,106 +1,107 @@
-import type { ButtonId } from '@/data/board-config';
-
-export class TactAudioEngine {
+class TactileAudioEngine {
   private ctx: AudioContext | null = null;
   private enabled = true;
 
-  setEnabled(enabled: boolean) {
-    this.enabled = enabled;
+  public setEnabled(next: boolean): void {
+    this.enabled = next;
+  }
+
+  public isEnabled(): boolean {
+    return this.enabled;
   }
 
   private ensureContext(): AudioContext | null {
     if (!this.enabled || typeof window === 'undefined') return null;
-    const AudioCtx =
-      window.AudioContext ||
-      (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
-    if (!AudioCtx) return null;
-    if (!this.ctx) {
-      this.ctx = new AudioCtx();
+    try {
+      if (!this.ctx) {
+        const AudioCtor =
+          window.AudioContext ||
+          (window as unknown as { webkitAudioContext?: typeof AudioContext }).webkitAudioContext;
+        if (!AudioCtor) return null;
+        this.ctx = new AudioCtor();
+      }
+      if (this.ctx.state === 'suspended') {
+        void this.ctx.resume();
+      }
+      return this.ctx;
+    } catch {
+      return null;
     }
-    if (this.ctx.state === 'suspended') {
-      void this.ctx.resume().catch(() => {});
-    }
-    return this.ctx;
   }
 
-  playClick(button: ButtonId) {
+  /** Crisp mechanical micro-switch snap */
+  public playSwitchClick(pitchScale = 1): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    const t0 = ctx.currentTime;
-
-    // 1. Mechanical dome snap (filtered noise transient)
-    const len = Math.floor(ctx.sampleRate * 0.018);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.exp(-i / (len * 0.22));
-    }
-
-    const noise = ctx.createBufferSource();
-    noise.buffer = buf;
-
-    const filter = ctx.createBiquadFilter();
-    filter.type = 'bandpass';
-    filter.frequency.setValueAtTime(button === 'NRST' ? 1900 : 2600, t0);
-    filter.Q.setValueAtTime(2.2, t0);
-
-    const nGain = ctx.createGain();
-    nGain.gain.setValueAtTime(0.32, t0);
-    nGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.018);
-
-    noise.connect(filter);
-    filter.connect(nGain);
-    nGain.connect(ctx.destination);
-    noise.start(t0);
-
-    // 2. PCB tactile body thump (fast pitch-drop sine)
+    const now = ctx.currentTime;
     const osc = ctx.createOscillator();
-    const oGain = ctx.createGain();
-    const baseFreq =
-      button === 'KEY1' ? 540 : button === 'KEY2' ? 620 : button === 'NRST' ? 420 : 480;
+    const gain = ctx.createGain();
+    const filter = ctx.createBiquadFilter();
+
     osc.type = 'triangle';
-    osc.frequency.setValueAtTime(baseFreq, t0);
-    osc.frequency.exponentialRampToValueAtTime(120, t0 + 0.028);
+    osc.frequency.setValueAtTime(1450 * pitchScale, now);
+    osc.frequency.exponentialRampToValueAtTime(240 * pitchScale, now + 0.026);
 
-    oGain.gain.setValueAtTime(0.18, t0);
-    oGain.gain.exponentialRampToValueAtTime(0.001, t0 + 0.03);
+    filter.type = 'bandpass';
+    filter.frequency.setValueAtTime(1800, now);
+    filter.Q.setValueAtTime(1.4, now);
 
-    osc.connect(oGain);
-    oGain.connect(ctx.destination);
-    osc.start(t0);
-    osc.stop(t0 + 0.032);
+    gain.gain.setValueAtTime(0.09, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.032);
+
+    osc.connect(filter);
+    filter.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.035);
   }
 
-  playResetBoot() {
-    this.playClick('NRST');
+  /** Subtle rotary encoder detent tick */
+  public playDetentTick(): void {
     const ctx = this.ensureContext();
     if (!ctx) return;
 
-    const t0 = ctx.currentTime + 0.12;
-    const tones = [
-      { freq: 880, start: 0, dur: 0.045 },
-      { freq: 1318.5, start: 0.055, dur: 0.075 },
-    ];
-    for (const tone of tones) {
+    const now = ctx.currentTime;
+    const osc = ctx.createOscillator();
+    const gain = ctx.createGain();
+
+    osc.type = 'sine';
+    osc.frequency.setValueAtTime(2200, now);
+    osc.frequency.exponentialRampToValueAtTime(720, now + 0.015);
+
+    gain.gain.setValueAtTime(0.045, now);
+    gain.gain.exponentialRampToValueAtTime(0.001, now + 0.018);
+
+    osc.connect(gain);
+    gain.connect(ctx.destination);
+
+    osc.start(now);
+    osc.stop(now + 0.02);
+  }
+
+  /** Subtle dual-tone diagnostic pulse confirmation */
+  public playPingBurst(): void {
+    const ctx = this.ensureContext();
+    if (!ctx) return;
+
+    const now = ctx.currentTime;
+    const freqs = [880, 1320];
+    freqs.forEach((freq, idx) => {
+      const start = now + idx * 0.045;
       const osc = ctx.createOscillator();
       const gain = ctx.createGain();
       osc.type = 'sine';
-      osc.frequency.setValueAtTime(tone.freq, t0 + tone.start);
-      gain.gain.setValueAtTime(0.0001, t0 + tone.start);
-      gain.gain.linearRampToValueAtTime(0.055, t0 + tone.start + 0.006);
-      gain.gain.exponentialRampToValueAtTime(0.0001, t0 + tone.start + tone.dur);
+      osc.frequency.setValueAtTime(freq, start);
+      gain.gain.setValueAtTime(0.05, start);
+      gain.gain.exponentialRampToValueAtTime(0.001, start + 0.075);
       osc.connect(gain);
       gain.connect(ctx.destination);
-      osc.start(t0 + tone.start);
-      osc.stop(t0 + tone.start + tone.dur + 0.01);
-    }
-  }
-
-  dispose() {
-    if (this.ctx) {
-      void this.ctx.close().catch(() => {});
-      this.ctx = null;
-    }
+      osc.start(start);
+      osc.stop(start + 0.08);
+    });
   }
 }
+
+export const tactAudio = new TactileAudioEngine();

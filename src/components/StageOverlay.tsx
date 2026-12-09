@@ -1,57 +1,57 @@
 'use client';
 
-import { useEffect, useRef, useState } from 'react';
-import { SCROLL_PHASES } from '@/data/board-config';
+import type { GpioPinSpec, Language } from '@/data/board-config';
+import { TRANSLATIONS } from '@/data/i18n';
+import styles from './Hud.module.css';
 
 interface StageOverlayProps {
-  phase: number;
-  scrolled: boolean;
+  lang: Language;
+  activeStageId: string;
+  hoveredGpio: GpioPinSpec | null;
+  onScrollToTop: () => void;
 }
 
-export function StageOverlay({ phase, scrolled }: StageOverlayProps) {
-  const [displayPhase, setDisplayPhase] = useState(phase);
-  const [swapping, setSwapping] = useState(false);
-  const timerRef = useRef<number | null>(null);
-
-  useEffect(() => {
-    if (phase === displayPhase) return;
-    const t1 = window.setTimeout(() => setSwapping(true), 0);
-    if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    timerRef.current = window.setTimeout(() => {
-      setDisplayPhase(phase);
-      setSwapping(false);
-    }, 140);
-    return () => {
-      window.clearTimeout(t1);
-      if (timerRef.current !== null) window.clearTimeout(timerRef.current);
-    };
-  }, [phase, displayPhase]);
-
-  const current = SCROLL_PHASES[displayPhase] ?? SCROLL_PHASES[0];
+export function StageOverlay({
+  lang,
+  activeStageId,
+  hoveredGpio,
+  onScrollToTop,
+}: StageOverlayProps) {
+  const copy = TRANSLATIONS[lang];
+  const isFinale = activeStageId === 'finale';
 
   return (
     <>
-      <div className="rail" aria-hidden="true">
-        {SCROLL_PHASES.map((_, i) => (
-          <b key={i} className={phase === i ? 'on' : undefined} />
-        ))}
-      </div>
+      {isFinale ? (
+        <div className={styles.finaleActionsBar}>
+          <a
+            href="https://www.sulyhub.cn"
+            target="_blank"
+            rel="noopener noreferrer"
+            className={styles.portalPrimaryBtn}
+          >
+            <span>{copy.hud.portalCta}</span>
+            <span aria-hidden="true">↗</span>
+          </a>
+          <button type="button" onClick={onScrollToTop} className={styles.backTopBtn}>
+            ↑ {copy.hud.backToTop}
+          </button>
+        </div>
+      ) : null}
 
-      <div id="cap" className={swapping ? 'swap' : undefined} aria-live="polite">
-        <div className="idx">{current.idx}</div>
-        <h2>{current.title}</h2>
-        <p>{current.desc}</p>
-        {current.showKeys ? (
-          <div className="keys">
-            <kbd>1</kbd>KEY1 <kbd>2</kbd>KEY2 <kbd>R</kbd>NRST{' '}
-            <span>· 板上按键可直接点击</span>
+      {hoveredGpio ? (
+        <div className={styles.gpioProbeToast} role="status">
+          <div className={styles.gpioProbeTop}>
+            <span>
+              J1 · PIN {String(hoveredGpio.pin).padStart(2, '0')} · {hoveredGpio.label}
+            </span>
+            <span className={styles.gpioProbeVolt}>{hoveredGpio.voltage}</span>
           </div>
-        ) : null}
-      </div>
-
-      <div id="hint" style={{ opacity: scrolled ? 0 : 1 }}>
-        SCROLL
-      </div>
+          <div className={styles.gpioProbeDesc}>
+            {lang === 'zh' ? hoveredGpio.descZh : hoveredGpio.descEn}
+          </div>
+        </div>
+      ) : null}
     </>
   );
 }

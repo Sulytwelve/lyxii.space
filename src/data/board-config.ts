@@ -1,211 +1,193 @@
-export type ThemePref = 'auto' | 'light' | 'dark';
-export type ResolvedTheme = 'light' | 'dark';
-export type MaskKey = 'white' | 'black' | 'red' | 'purple' | 'blue';
-export type ButtonId = 'KEY1' | 'KEY2' | 'NRST' | 'BOOT0';
-export type OledMode = 'AUTO' | 'BADGE' | 'STACK' | 'SCOPE' | 'SYSMON';
-export type UartLogKind = 'boot' | 'evt' | 'irq';
+export type Language = 'zh' | 'en';
 
-export interface MaskPalette {
-  name: string;
-  label: string;
-  mask: string;
-  pour: string;
-  trace: string;
-  silk: string;
-  pad: 'gold' | 'silver';
-  edge: string;
-  via: string;
+export type ThemeMode = 'dark' | 'light';
+export type ThemePreference = 'system' | 'light' | 'dark';
+
+export type PadFinish = 'enig' | 'hasl';
+
+export type PaletteId = 'black' | 'white' | 'purple' | 'emerald' | 'red';
+
+export type OledStackId = 'embedded' | 'rust' | 'arch' | 'canvas';
+
+export type WaveModeId = 'telemetry' | 'spi' | 'lissajous' | 'pwm';
+
+export interface PadFinishSpec {
+  id: PadFinish;
+  padColor: string;
+  padHighlight: string;
+  padShadow: string;
+  pinTip: string;
+  leadMetal: string;
 }
 
-export interface ScrollPhase {
-  idx: string;
-  title: string;
-  desc: string;
-  showKeys?: boolean;
-}
-
-export interface UartBootEntry {
-  time: string;
-  text: string;
-  kind?: UartLogKind;
-}
-
-export const HOST_URL = 'https://www.sulyhub.cn';
-export const HOST_DISPLAY = 'www.sulyhub.cn';
-export const HOST_SUBTITLE = '梨窝';
-
-export const BOARD_WIDTH = 1000;
-export const BOARD_HEIGHT = 680;
-
-export const STORAGE_KEYS = {
-  theme: 'lyxii.theme',
-  mask: 'lyxii.mask',
-  sound: 'lyxii.snd',
-} as const;
-
-export const MASKS: Record<MaskKey, MaskPalette> = {
-  white: {
-    name: 'WHITE',
-    label: 'White · 哑光白 + 沉金',
-    mask: '#ECEDE8',
-    pour: '#E5E6E0',
-    trace: '#D9DAD2',
-    silk: '#34373D',
-    pad: 'gold',
-    edge: '#CFC6A8',
-    via: '#DADBD3',
+export const PAD_FINISHES: Record<PadFinish, PadFinishSpec> = {
+  enig: {
+    id: 'enig',
+    padColor: '#e7c165',
+    padHighlight: '#fae39c',
+    padShadow: '#a6812d',
+    pinTip: '#fde68a',
+    leadMetal: '#d9c698',
   },
+  hasl: {
+    id: 'hasl',
+    padColor: '#cfd8e3',
+    padHighlight: '#f1f5f9',
+    padShadow: '#7b8794',
+    pinTip: '#e2e8f0',
+    leadMetal: '#cbd5e1',
+  },
+};
+
+export interface SolderMaskPalette {
+  id: PaletteId;
+  maskBase: string;
+  maskHighlight: string;
+  maskEdge: string;
+  traceColor: string;
+  traceHighlight: string;
+  copperPour: string;
+  silkscreen: string;
+  silkscreenDim: string;
+  uiAccent: string;
+  uiAccentGlow: string;
+  oledPrimary: string;
+  oledSecondary: string;
+  swatchColor: string;
+}
+
+export const SOLDER_MASK_PALETTES: Record<PaletteId, SolderMaskPalette> = {
   black: {
-    name: 'BLACK',
-    label: 'Black · 哑光黑 + 沉金',
-    mask: '#1A1C20',
-    pour: '#1F2226',
-    trace: '#2B2F35',
-    silk: '#F2F2EE',
-    pad: 'gold',
-    edge: '#3A3A33',
-    via: '#2C3036',
+    id: 'black',
+    maskBase: '#12161d',
+    maskHighlight: '#1b212c',
+    maskEdge: '#0b0e13',
+    traceColor: '#232b38',
+    traceHighlight: '#334054',
+    copperPour: '#171c25',
+    silkscreen: '#eef3f8',
+    silkscreenDim: 'rgba(238, 243, 248, 0.62)',
+    uiAccent: '#38bdf8',
+    uiAccentGlow: 'rgba(56, 189, 248, 0.35)',
+    oledPrimary: '#4be3ff',
+    oledSecondary: '#fbbf24',
+    swatchColor: '#1a202c',
   },
-  red: {
-    name: 'RED',
-    label: 'Red · 经典红 + 喷锡',
-    mask: '#A31E1A',
-    pour: '#AB2621',
-    trace: '#BF3A31',
-    silk: '#FFFFFF',
-    pad: 'silver',
-    edge: '#701612',
-    via: '#BB352D',
+  white: {
+    id: 'white',
+    maskBase: '#edf1f6',
+    maskHighlight: '#f8fafc',
+    maskEdge: '#cfd8e3',
+    traceColor: '#d7e0eb',
+    traceHighlight: '#c1cddb',
+    copperPour: '#e3eaf2',
+    silkscreen: '#1e293b',
+    silkscreenDim: 'rgba(30, 41, 59, 0.66)',
+    uiAccent: '#0284c7',
+    uiAccentGlow: 'rgba(2, 132, 199, 0.3)',
+    oledPrimary: '#38bdf8',
+    oledSecondary: '#fbbf24',
+    swatchColor: '#f1f5f9',
   },
   purple: {
-    name: 'PURPLE',
-    label: 'Purple · OSHPark 紫 + 沉金',
-    mask: '#4A2878',
-    pour: '#512E80',
-    trace: '#653F96',
-    silk: '#FFFFFF',
-    pad: 'gold',
-    edge: '#2F1850',
-    via: '#5F3990',
+    id: 'purple',
+    maskBase: '#241539',
+    maskHighlight: '#311e4d',
+    maskEdge: '#180d28',
+    traceColor: '#3c2461',
+    traceHighlight: '#543586',
+    copperPour: '#2b1a44',
+    silkscreen: '#f4eeff',
+    silkscreenDim: 'rgba(244, 238, 255, 0.65)',
+    uiAccent: '#a855f7',
+    uiAccentGlow: 'rgba(168, 85, 247, 0.35)',
+    oledPrimary: '#d8b4fe',
+    oledSecondary: '#5eead4',
+    swatchColor: '#3b2161',
   },
-  blue: {
-    name: 'BLUE',
-    label: 'Blue · 深海蓝 + 喷锡',
-    mask: '#0F3A6E',
-    pour: '#134279',
-    trace: '#1F5593',
-    silk: '#FFFFFF',
-    pad: 'silver',
-    edge: '#0A284D',
-    via: '#1B4E8A',
+  emerald: {
+    id: 'emerald',
+    maskBase: '#0a2b20',
+    maskHighlight: '#103c2d',
+    maskEdge: '#061c15',
+    traceColor: '#144d39',
+    traceHighlight: '#1e6e52',
+    copperPour: '#0d3527',
+    silkscreen: '#e9fff6',
+    silkscreenDim: 'rgba(233, 255, 246, 0.64)',
+    uiAccent: '#10b981',
+    uiAccentGlow: 'rgba(16, 185, 129, 0.35)',
+    oledPrimary: '#5eead4',
+    oledSecondary: '#fde047',
+    swatchColor: '#124e3a',
+  },
+  red: {
+    id: 'red',
+    maskBase: '#380f18',
+    maskHighlight: '#4b1622',
+    maskEdge: '#24090f',
+    traceColor: '#5c1a28',
+    traceHighlight: '#80263a',
+    copperPour: '#42121d',
+    silkscreen: '#fff1f3',
+    silkscreenDim: 'rgba(255, 241, 243, 0.65)',
+    uiAccent: '#f43f5e',
+    uiAccentGlow: 'rgba(244, 63, 94, 0.35)',
+    oledPrimary: '#fda4af',
+    oledSecondary: '#67e8f9',
+    swatchColor: '#611928',
   },
 };
 
-export const MASK_ORDER: MaskKey[] = ['white', 'black', 'red', 'purple', 'blue'];
+export const PALETTE_ORDER: PaletteId[] = ['black', 'white', 'purple', 'emerald', 'red'];
+export const OLED_STACK_ORDER: OledStackId[] = ['embedded', 'rust', 'arch', 'canvas'];
+export const WAVE_MODE_ORDER: WaveModeId[] = ['telemetry', 'spi', 'lissajous', 'pwm'];
 
-export const METAL: Record<'gold' | 'silver', [string, string, string]> = {
-  gold: ['#B8892E', '#DDB352', '#F6DE92'],
-  silver: ['#9AA1A9', '#C9CED4', '#F2F4F6'],
-};
+export interface GpioPinSpec {
+  pin: number;
+  row: 0 | 1;
+  col: number;
+  label: string;
+  voltage: string;
+  signal: 'power' | 'ground' | 'uart' | 'spi' | 'i2c' | 'swd' | 'pwm' | 'adc';
+  descZh: string;
+  descEn: string;
+}
 
-export const HOLES: ReadonlyArray<readonly [number, number]> = [
-  [30, 30],
-  [970, 30],
-  [30, 650],
-  [970, 650],
+export const GPIO_PINS: GpioPinSpec[] = [
+  { pin: 1, row: 0, col: 0, label: '3V3', voltage: '3.30V', signal: 'power', descZh: '稳压逻辑电源输出 (TPS62825)', descEn: 'Regulated 3.3V Logic Rail' },
+  { pin: 2, row: 1, col: 0, label: '5V', voltage: '5.02V', signal: 'power', descZh: 'USB-C VBUS 总线供电', descEn: 'USB-C VBUS 5V Input Rail' },
+  { pin: 3, row: 0, col: 1, label: 'GND', voltage: '0.00V', signal: 'ground', descZh: '四层板完整参考地平面', descEn: 'Solid 4-Layer Reference Ground' },
+  { pin: 4, row: 1, col: 1, label: 'GND', voltage: '0.00V', signal: 'ground', descZh: '数字/模拟星形接地点', descEn: 'Digital/Analog Star Ground' },
+  { pin: 5, row: 0, col: 2, label: 'TX1', voltage: '3.3V UART', signal: 'uart', descZh: 'PA9 · USART1 发送 (115200bps)', descEn: 'PA9 · USART1 TX (115200 8N1)' },
+  { pin: 6, row: 1, col: 2, label: 'RX1', voltage: '3.3V UART', signal: 'uart', descZh: 'PA10 · USART1 接收 (DMA 缓冲)', descEn: 'PA10 · USART1 RX (DMA Buffered)' },
+  { pin: 7, row: 0, col: 3, label: 'SCK', voltage: '24MHz SPI', signal: 'spi', descZh: 'PB3 · OLED SPI1 同步时钟', descEn: 'PB3 · OLED SPI1 Clock' },
+  { pin: 8, row: 1, col: 3, label: 'MOSI', voltage: '24MHz SPI', signal: 'spi', descZh: 'PB5 · 256×256 显存数据流', descEn: 'PB5 · 256×256 Display Stream' },
+  { pin: 9, row: 0, col: 4, label: 'SDA', voltage: '400kHz I2C', signal: 'i2c', descZh: 'PB7 · 传感器 I2C 数据线', descEn: 'PB7 · Sensor I2C Data Line' },
+  { pin: 10, row: 1, col: 4, label: 'SCL', voltage: '400kHz I2C', signal: 'i2c', descZh: 'PB6 · 传感器 I2C 时钟线', descEn: 'PB6 · Sensor I2C Clock Line' },
+  { pin: 11, row: 0, col: 5, label: 'SWDIO', voltage: 'SWD DBG', signal: 'swd', descZh: 'PA13 · ARM 实时在线调试口', descEn: 'PA13 · ARM Serial Wire Debug IO' },
+  { pin: 12, row: 1, col: 5, label: 'SWCLK', voltage: 'SWD CLK', signal: 'swd', descZh: 'PA14 · 调试器采样时钟', descEn: 'PA14 · SWD Debug Clock' },
+  { pin: 13, row: 0, col: 6, label: 'PWM0', voltage: '50kHz TIM', signal: 'pwm', descZh: 'TIM1_CH1 · 高精度脉宽输出', descEn: 'TIM1_CH1 · High-Res PWM Out' },
+  { pin: 14, row: 1, col: 6, label: 'PWM1', voltage: '50kHz TIM', signal: 'pwm', descZh: 'TIM1_CH2 · 互补死区控制', descEn: 'TIM1_CH2 · Complementary PWM' },
+  { pin: 15, row: 0, col: 7, label: 'ADC0', voltage: '12-bit IN', signal: 'adc', descZh: 'PA0 · 高速示波器采样通道', descEn: 'PA0 · 12-bit Oscilloscope ADC' },
+  { pin: 16, row: 1, col: 7, label: 'ADC1', voltage: '12-bit IN', signal: 'adc', descZh: 'PA1 · 差分基准校准输入', descEn: 'PA1 · Differential Ref Sense' },
+  { pin: 17, row: 0, col: 8, label: 'INT0', voltage: 'EXTI IRQ', signal: 'pwm', descZh: 'PC13 · 机械微动按键中断线', descEn: 'PC13 · Tactile Switch EXTI IRQ' },
+  { pin: 18, row: 1, col: 8, label: 'ENCA', voltage: 'QDEC A', signal: 'spi', descZh: 'PC0 · 滚花编码器 A 相正交脉冲', descEn: 'PC0 · Rotary Encoder Phase A' },
+  { pin: 19, row: 0, col: 9, label: 'ENCB', voltage: 'QDEC B', signal: 'spi', descZh: 'PC1 · 滚花编码器 B 相正交脉冲', descEn: 'PC1 · Rotary Encoder Phase B' },
+  { pin: 20, row: 1, col: 9, label: 'NRST', voltage: '3.3V PU', signal: 'swd', descZh: '硬件复位 (100nF 滤波去抖)', descEn: 'Hardware Reset (100nF RC)' },
 ];
 
-export const U1 = { cx: 520, cy: 330 } as const;
+export interface StageDescriptor {
+  id: string;
+  anchorProgress: number;
+  range: [number, number];
+}
 
-export const HDR_X = (i: number) => 215 + 30 * i;
-export const HDR_Y: readonly [number, number] = [598, 628];
-export const HDR_TOP = ['3V3', ...Array.from({ length: 16 }, (_, i) => `PA${i}`), 'SWDIO'];
-export const HDR_BOT = ['GND', ...Array.from({ length: 16 }, (_, i) => `PB${i}`), 'SWCLK'];
-
-export const BUTTONS: ReadonlyArray<{ id: ButtonId; x: number; y: number }> = [
-  { id: 'KEY1', x: 790, y: 455 },
-  { id: 'KEY2', x: 885, y: 455 },
-  { id: 'NRST', x: 790, y: 545 },
-  { id: 'BOOT0', x: 885, y: 545 },
-];
-
-export const LEDS = {
-  PWR: { x: 115, y: 200, v: false, col: '#3DFF77' },
-  TX: { x: 62, y: 425, v: false, col: '#3D86FF' },
-  RX: { x: 62, y: 447, v: false, col: '#3DF0FF' },
-  USR: { x: 735, y: 455, v: true, col: '#B65CFF' },
-} as const;
-
-export const J3 = {
-  y: 480,
-  x: [110, 140, 170, 200] as const,
-  names: ['3V3', 'GND', 'TX', 'RX'] as const,
-};
-
-export const OLED_RECT = { x: 725, y: 77, s: 196 } as const;
-
-export const OLED_MODES: readonly OledMode[] = ['AUTO', 'BADGE', 'STACK', 'SCOPE', 'SYSMON'];
-
-export const OLED_RGB: readonly [number, number, number] = [214, 238, 255];
-
-export const CAT_SILK_SVG_PATH =
-  'M20 84C18 72 18 53 24 45Q28 39 47 57C64 50 99 49 117 56Q139 41 145 47C150 53 145 72 140 84C148 101 139 117 124 124C104 134 57 136 33 126C13 118 9 101 20 84Z';
-
-export const CAT_OLED_BMP = [
-  '..##........##..',
-  '.#..#......#..#.',
-  '.#...######...#.',
-  '#..............#',
-  '#..............#',
-  '#...##....##...#',
-  '#...##....##...#',
-  '#..............#',
-  '#......##......#',
-  '#...#..##..#...#',
-  '#....##..##....#',
-  '.#............#.',
-  '..#..........#..',
-  '...##########...',
-] as const;
-
-export const DUPONT_WIRES = [
-  { pin: 1, col: '#2E2F33' },
-  { pin: 2, col: '#F2B230' },
-  { pin: 3, col: '#3CC47C' },
-] as const;
-
-export const SCROLL_PHASES: readonly ScrollPhase[] = [
-  {
-    idx: '01 / 04 · PWR',
-    title: '上电 · LYXII OS BOOT',
-    desc: 'LYXII-DEVKIT REV 3.0 — Suly / 梨希 的个人开发板。向下滚动，镜头会沿着板子巡检。',
-    showKeys: true,
-  },
-  {
-    idx: '02 / 04 · OLED',
-    title: '屏幕 · 身份与实时逻辑探针',
-    desc: '256×256 像素 OLED 展示技术栈与双通道示波器。移动指针可实时调制波形频率与幅值。',
-    showKeys: true,
-  },
-  {
-    idx: '03 / 04 · UART1',
-    title: '串口 · CH340C TELEMETRY',
-    desc: '飞线直连 PA9/PA10 引脚，115200 bps 串口监视器实时吐出开发板自检日志。',
-    showKeys: true,
-  },
-  {
-    idx: '04 / 04 · EXT BUS',
-    title: '总线 · 接入主机 sulyhub.cn',
-    desc: '2×18 沉金扩展总线全引脚就绪。点击终端跳线帽按钮，直达主站「梨窝」。',
-    showKeys: true,
-  },
-];
-
-export const UART_BOOT_LOGS: readonly UartBootEntry[] = [
-  { time: '0.004s', text: 'USB_ENUM: CH340C UART Bridge enumerated @ 115200 bps', kind: 'boot' },
-  { time: '0.018s', text: 'SYS_BOOT: Arch Linux + Rust (lily-nest) stack verified', kind: 'boot' },
-  { time: '0.042s', text: 'MCU_CORE: STM32 / MSPM0 / ESP32 HAL drivers ready', kind: 'boot' },
-  { time: '0.076s', text: 'GFX_PIPE: Native Canvas 2D & WebGL shaders online', kind: 'boot' },
-  { time: '0.112s', text: 'NET_NODE: Primary archive reachable -> www.sulyhub.cn', kind: 'boot' },
-  { time: '0.150s', text: 'STATUS: Idle & exploring. Press KEY1/KEY2 or jump to host.', kind: 'boot' },
+export const STAGES: StageDescriptor[] = [
+  { id: 'assembled', anchorProgress: 0.03, range: [0, 0.13] },
+  { id: 'exploded', anchorProgress: 0.25, range: [0.13, 0.34] },
+  { id: 'macro_mcu', anchorProgress: 0.42, range: [0.34, 0.50] },
+  { id: 'macro_oled', anchorProgress: 0.58, range: [0.50, 0.65] },
+  { id: 'macro_gpio', anchorProgress: 0.73, range: [0.65, 0.80] },
+  { id: 'finale', anchorProgress: 0.97, range: [0.80, 1.01] },
 ];
